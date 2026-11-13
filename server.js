@@ -103,30 +103,55 @@ async function restoreContext(before) {
   if (now !== before) await run('kubectl', ['config', 'use-context', before]);
 }
 
+// Profiles other than ours that are up. Two multi-node clusters side by side exhaust the host,
+// so starting the lab stops these first.
+async function otherActiveProfiles() {
+  const r = await run('minikube', ['profile', 'list', '-o', 'json'], { timeout: 60_000 });
+  try {
+    return JSON.parse(r.stdout).valid.filter((p) => p.Name !== PROFILE && p.Status !== 'Stopped').map((p) => p.Name);
+  } catch {
+    return []; // no profiles at all: minikube prints an error instead of JSON
+  }
+}
+
 async function startClusterJob(action) {
   const args = clusterArgs(action);
-  const job = { action, running: true, log: `$ minikube ${args.join(' ')}\n`, code: null, startedAt: Date.now(), endedAt: null };
+  const job = { action, running: true, log: '', code: null, startedAt: Date.now(), endedAt: null };
   clusterJob = job; // claim the slot before the first await
-  const before = (await run('kubectl', ['config', 'current-context'])).stdout.trim();
-  const child = spawn('minikube', args, { cwd: WORKSPACE, env: { ...process.env, MINIKUBE_IN_STYLE: 'false' } });
   const add = (d) => {
     if (job.log.length < MAX_OUTPUT) job.log += String(d).replace(ANSI, '');
   };
-  const done = async (code) => {
-    if (job.code !== null) return;
-    job.code = code;
-    await restoreContext(before);
-    job.running = false;
-    job.endedAt = Date.now();
-  };
-  child.stdout.on('data', add);
-  child.stderr.on('data', add);
-  child.on('error', (err) => {
-    add(`minikube: ${err.message}\n`);
-    done(127);
-  });
-  child.on('close', (code) => done(code ?? 1));
-  child.stdin.end();
+  // Runs one minikube command, streaming its output into the job log; resolves with the exit code.
+  const minikube = (cmdArgs) =>
+    new Promise((resolve) => {
+      add(`$ minikube ${cmdArgs.join(' ')}\n`);
+      const child = spawn('minikube', cmdArgs, { cwd: WORKSPACE, env: { ...process.env, MINIKUBE_IN_STYLE: 'false' } });
+      child.stdout.on('data', add);
+      child.stderr.on('data', add);
+      child.on('error', (err) => {
+        add(`minikube: ${err.message}\n`);
+        resolve(127);
+      });
+      child.on('close', (code) => resolve(code ?? 1));
+      child.stdin.end();
+    });
+  const before = (await run('kubectl', ['config', 'current-context'])).stdout.trim();
+  let code = 0;
+  if (action === 'start') {
+    for (const other of await otherActiveProfiles()) {
+      add(`Stopping profile "${other}" before starting "${PROFILE}".\n`);
+      code = await minikube(['stop', '-p', other]);
+      if (code !== 0) {
+        add(`Could not stop "${other}"; not starting "${PROFILE}".\n`);
+        break;
+      }
+    }
+  }
+  if (code === 0) code = await minikube(args);
+  job.code = code;
+  await restoreContext(before);
+  job.running = false;
+  job.endedAt = Date.now();
 }
 
 // Per-node state from "minikube status": an array for multi-node profiles, an object for one node.
@@ -607,7 +632,7 @@ async function api(req, res, url) {
     if (clusterJob?.running) return send(res, 409, { error: `minikube ${clusterJob.action} is still running.` });
     // deleting is irreversible: the request has to name the profile it means
     if (cm[1] === 'delete' && (await readJson(req)).profile !== PROFILE) return send(res, 400, { error: `Type the profile name "${PROFILE}" to confirm.` });
-    await startClusterJob(cm[1]);
+    startClusterJob(cm[1]); // runs in the background; it claims clusterJob synchronously
     return send(res, 202, { job: clusterJob });
   }
   if (m === 'POST' && p === '/api/exec') {

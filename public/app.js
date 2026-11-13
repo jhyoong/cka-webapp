@@ -1177,7 +1177,7 @@ async function renderCluster() {
     h(
       'ul',
       { class: 'tips' },
-      h('li', { html: inline('**Start** brings a stopped cluster back with its resources, or creates the profile if it does not exist (a few minutes for 3 nodes).') }),
+      h('li', { html: inline('**Start** brings a stopped cluster back with its resources, or creates the profile if it does not exist (a few minutes for 3 nodes). Any other running minikube profile is stopped first.') }),
       h('li', { html: inline('**Stop** shuts the nodes down and keeps everything on them.') }),
       h('li', { html: inline('**Delete** removes the profile and all its resources. Start afterwards gives a completely clean cluster.') }),
       h('li', { html: inline(`A new profile is created with \`minikube ${c.startArgs.join(' ')}\`.`) })
