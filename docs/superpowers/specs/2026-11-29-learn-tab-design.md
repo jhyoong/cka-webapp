@@ -4,123 +4,135 @@
 
 The app can already test CKA knowledge (Quiz, Practice, Scenarios, Mock exam) and has a terse
 Cheat sheet, but nothing that *teaches* the material. The Learn tab is a reading companion: the
-CKA curriculum broken into small concept cards that you step through in a deliberate order,
-like a short course. The Quiz stays the place to check what stuck.
+CKA curriculum broken into small cards that you step through in a deliberate order, like a
+short course. The Quiz stays the place to check what stuck.
+
+The content already exists: the user wrote `docs/cka-flashcards.md`, 252 question-and-answer
+cards covering the CNCF CKA curriculum v1.37, in a strict, documented format. The Learn tab
+presents that file; the user keeps editing it there.
 
 It must be comfortable on a phone — reading cards on the go is a primary use.
 
 ## Goals
 
-- Ordered, bite-sized concept cards covering the whole CKA curriculum (all five domains).
+- Present every card in `docs/cka-flashcards.md`, in file order, grouped by domain and
+  curriculum objective.
 - You can stop and pick up where you left off; you can see what you have read.
 - Works well at phone width as well as desktop.
+- Editing the Markdown file and restarting the server is all it takes to change content.
 
 ## Non-goals
 
 - No spaced repetition, self-grading, or shuffling (that is the Quiz's job).
-- No editing cards in the browser; content lives in a source file.
-- No changes to the Quiz, Practice or other tabs beyond a cross-link (below).
+- No editing cards in the browser.
+- No content rewriting: card text is shown as written.
+- Updating the Quiz to v1.37 — a separate piece of work, done after this.
 
 ## Anti-goals
 
-- Cards that are walls of text. If a card needs scrolling on a phone to read the prose, it is
-  two cards.
 - A page that scrolls sideways on mobile.
+- A second copy of the content that drifts from `docs/cka-flashcards.md`.
 
 ## Constraints
 
 - Plain Node (no dependencies, no build step), vanilla JS front end — same as the rest of the app.
-- Follows the Quiz's pattern: content file at the repo root, loaded optionally by `server.js`,
-  shipped in `/api/meta`, rendered by `public/app.js` with the existing `h()`, `show()`, `md()`
-  and `store` helpers.
-- Content targets Kubernetes v1.33/1.34, matching `quiz.js`.
+- Follows the Quiz's pattern: content loaded optionally by `server.js`, shipped in `/api/meta`,
+  rendered by `public/app.js` with the existing `h()`, `show()`, `md()` and `store` helpers.
+- Target Kubernetes version is v1.37 (the file's own target, and the version the user tests against).
 
 ## Approaches considered
 
-1. **Content file + new tab, same pattern as the Quiz — chosen.** `learn.js` holds ordered
-   cards; a new `#/learn` view renders them. Fits the codebase, no deps, can link to Quiz topics.
-2. Markdown files per domain, split into cards at headings. Nicer to author, but needs a
-   hand-rolled Markdown parser and a looser, easier-to-break format. Rejected.
-3. A "Learn" mode inside the Quiz tab. Mixes reading with testing and grows already-large Quiz
-   code. Rejected.
+1. **Parse `docs/cka-flashcards.md` on the server at startup, new tab in the existing SPA — chosen.**
+   The file's format is strict and documented (its "Card format" section gives the parsing
+   rules), so a small line-by-line parser is cheap and reliable. One source of truth.
+2. Convert the Markdown once into a `learn.js` data file. Simpler runtime, but two copies that
+   drift as the user edits the Markdown. Rejected.
+3. Write ~100 new short concept cards (the original plan) and use the file only as source
+   material. Throws away the user's finished content. Rejected.
+4. A "Learn" mode inside the Quiz tab. Mixes reading with testing. Rejected.
 
 ## Design
 
-### Content: `learn.js`
+### Source format (as defined in the file)
 
-Exports `{ learn }`, an array whose **order is the reading order**. Each card:
+- `## ` lines are domain headings; `### <ID>` starts a card, which ends at the next `### ` or
+  `## ` line. Anything before the first domain heading (title, "Card format" section) is not
+  cards. Note the format section contains an *indented* example card, which is not parsed.
+- ID prefix → domain: `ARC`→`arch`, `WRK`→`work`, `NET`→`net`, `STO`→`stor`, `TRB`→`trbl`
+  (the ids in `tasks.js` `domains`).
+- Each card has `**Objective:** …`, `**Type:** Concept | Command | YAML`, `**Q:** …` (one line)
+  and `**A:**` followed by the answer body to the end of the card.
+- Answer bodies use: paragraphs, `- ` lists **nested up to two levels** (142 indented list
+  lines), `1. ` lists, `` `code` ``, `**bold**`, a few `*italic*`, and fenced code blocks
+  (```` ```bash ````, ```` ```yaml ````, plain ```` ``` ````). Lines starting with `#` *inside*
+  fences are shell comments, not headings — the parser must track fence state.
+- Today: 252 cards (ARC 67, WRK 45, NET 50, STO 26, TRB 64), 27 objectives, each objective's
+  cards contiguous, domains in the order ARC, WRK, NET, STO, TRB.
 
-| field    | required | notes |
-|----------|----------|-------|
-| `id`     | yes | unique, domain-prefixed, e.g. `arch-static-pods` |
-| `domain` | yes | one of the ids in `tasks.js` `domains` (`trbl`, `arch`, `net`, `work`, `stor`) |
-| `topic`  | yes | short label; **reuse the Quiz's topic strings** where the concept matches so the cross-link works |
-| `title`  | yes | the concept name, e.g. "Static Pods" |
-| `body`   | yes | 2–4 sentences; inline code in `backticks`, rendered with the existing `md()` |
-| `code`   | no  | a short command or YAML snippet (≤ ~12 lines), shown as a preformatted block |
-| `ref`    | no  | kubernetes.io docs URL |
+### Server: `learn.js` (parser module)
 
-Cards of one topic are contiguous; topics of one domain are contiguous.
-
-Scope *(builder's call within this)*: roughly 100 cards, about 2–5 per topic, covering every
-topic that appears in `quiz.js` plus anything in the domain competencies in `tasks.js` that the
-Quiz doesn't cover. Domain order in the file is a **learning order, not exam weight**:
-Architecture (`arch`) → Workloads (`work`) → Services & networking (`net`) → Storage (`stor`) →
-Troubleshooting (`trbl`), since troubleshooting builds on everything else.
-
-### Server
-
-`server.js` loads `./learn` exactly the way it loads `./quiz` (optional; missing file → empty
-array, other load errors → warning) and adds `learn` to the `/api/meta` payload. README gets a
-line about the tab.
+- `learn.js` at the repo root exports `parseFlashcards(markdown: string) -> { cards, errors }`
+  and `loadLearn(file = 'docs/cka-flashcards.md') -> cards`.
+- Parsed card: `{ id: 'ARC-001', domain: 'arch', objective, type, question, answer }`;
+  `answer` is the raw Markdown body, trimmed.
+- A card missing any field, with an unknown prefix, or a duplicate id is skipped and reported in
+  `errors` (`server.js` logs them as warnings at startup); the rest still load.
+- `server.js` loads it like `quiz.js`: a missing file → empty Learn tab, no crash. `learn` is
+  added to the `/api/meta` payload. Content changes need a server restart (fine for the user's
+  systemd service).
 
 ### Front end
 
 - **Nav:** new link `Learn` (`#/learn`, `data-view="learn"`), placed before `Quiz`.
-- **Routes:** `#/learn` shows the contents screen; `#/learn/<cardId>` shows that card. Using
-  the hash means browser back, refresh and bookmarks all work. Unknown id → contents screen.
-- **Contents screen:** lede with overall progress ("37 of 104 cards read"); a big **Continue**
-  button (to the last card viewed, or the first card); then each domain in file order with its
-  progress bar (reuse the Quiz's `.quiz-domains`/`.bar` look and domain colours) and, under it,
-  its topics with read counts — clicking a topic opens its first card. A "reset progress" link
-  with a confirm, like the Quiz's.
+- **Routes:** `#/learn` shows the contents screen; `#/learn/<cardId>` shows that card (ids are
+  URL-safe, e.g. `#/learn/ARC-001`). Back, refresh and bookmarks all work. Unknown id → contents.
+- **Rendering answers:** extend the existing `md()` (or add a sibling used by Learn) to support
+  fenced code blocks, two-level nested lists and `*italic*`. The existing task texts must render
+  exactly as before.
+- **Contents screen:** lede with overall progress ("37 of 252 cards read"); a big **Continue**
+  button (last card viewed, or the first card); then each domain in file order with a progress
+  bar (reuse the Quiz's `.quiz-domains`/`.bar` look and domain colours) and, under it, its
+  objectives with read counts — clicking an objective opens its first card. A "reset progress"
+  link with a confirm, like the Quiz's.
 - **Card screen:**
-  - Breadcrumb `Domain › Topic` and position `n / N` within the domain.
-  - Title, body, optional code block, optional docs link.
-  - At the end of a topic's last card, a link "Test yourself: <topic> in the Quiz" — only if the
-    Quiz has questions with that exact topic. *(Builder's call how it starts the Quiz — e.g.
-    preselect that domain; adding a topic filter to the Quiz is out of scope.)*
+  - Breadcrumb `Domain › Objective` (objectives are long, so it wraps) and position `n / N`
+    within the domain; a small badge with the card type (Concept / Command / YAML).
+  - The question as the heading, then the answer.
+  - **Hide answers switch** (on the contents screen and the card screen, saved per device as
+    `cka.learn.hide`): when on, the answer is replaced by a "Show answer" button (also Space);
+    it resets to hidden on each new card.
+  - At the end of an objective's last card, a link "Test yourself on <Domain> in the Quiz" that
+    opens the Quiz setup with that domain preselected (saves `cka.quiz.prefs.domains = [domain]`,
+    keeps the other prefs). Linking at objective level is out of scope — Quiz topics don't map
+    1:1 to curriculum objectives.
   - Prev / Next buttons. Next on a domain's last card goes to the next domain's first card;
     on the very last card it becomes "Back to contents". A "Contents" link is always present.
-  - Keyboard: ← / → for prev / next (mirroring the Quiz's key handling; inactive while focus is
-    in the terminal or editor).
-  - On desktop, code lines can be clicked to put them into the terminal via the existing
-    `toTerminal()`, as the Cheat sheet does. *(Builder's call whether YAML blocks get this.)*
-- **Progress:** a card counts as read once it has been shown. Stored in `localStorage` under
-  `cka.learn` as `{ read: { [id]: timestamp }, last: id }` via the existing `store` helper. Read
-  ids that no longer exist in `learn.js` are ignored. Progress is **per device by decision**:
-  phone and desktop keep separate read lists and Continue points, as the Quiz history does.
-  Syncing through the server was considered and declined to keep this simple.
+  - Keyboard: ← / → for prev / next (ignored while focus is in an input, the terminal or editor).
+  - On desktop, lines in code blocks that start with `kubectl `, `k ` or `helm ` can be clicked
+    to put them into the terminal via the existing `toTerminal()`, as the Cheat sheet does.
+- **Progress:** a card counts as read once it has been shown (answer hidden or not). Stored in
+  `localStorage` under `cka.learn` as `{ read: { [id]: timestamp }, last: id }`. Read ids that
+  no longer exist are ignored. Progress is **per device by decision**: phone and desktop keep
+  separate read lists and Continue points, as the Quiz history does. Syncing through the
+  server was considered and declined to keep this simple.
 
 ### Mobile (≤ 980px, the app's existing breakpoint)
 
 - **Console hidden on the Learn tab.** Today the console takes the bottom 46vh on narrow
-  screens; on Learn it starts hidden so the card gets the full height. Implement with a
-  view-scoped class on `#layout` (e.g. `view-learn`) plus a media query — do **not** change the
-  saved `cka.console` preference. The Console button still opens it if wanted.
-  *(Call made during review:)* because the button today toggles `no-console` and saves
-  `cka.console`, and `toTerminal()` → `showConsole()` always saves `true`, the Learn tab needs its
-  own unsaved "opened here" flag. On narrow screens on Learn, the Console button (and
-  `toTerminal()`) sets/clears that flag instead of the saved preference. The flag lasts across
-  Prev/Next and resets when you leave the Learn tab.
+  screens; on Learn it starts hidden so the card gets the full height. The saved `cka.console`
+  preference is never changed by this. Because the Console button today toggles `no-console`
+  and saves `cka.console`, and `toTerminal()` → `showConsole()` always saves `true`, the Learn
+  tab gets its own unsaved "opened here" flag: on narrow screens on Learn, the Console button
+  (and `toTerminal()`) sets/clears that flag instead of the saved preference. The flag lasts
+  across Prev/Next and resets when you leave the Learn tab.
 - **Prev / Next pinned to the bottom** of the view (sticky), full-width, large tap targets.
-- Code blocks scroll horizontally *inside* the block (`overflow-x: auto`, no wrapping);
-  the page itself never scrolls sideways.
+  Long answers (up to ~40 lines) scroll above them.
+- Code blocks scroll horizontally *inside* the block; the page itself never scrolls sideways.
 - Nav already scrolls horizontally; the short label "Learn" keeps it manageable.
 - Verify at 375px wide (iPhone SE-class) and 980px.
 
 ## Left to the builder
 
-- Exact card wording and the precise card count (within the scope above).
 - CSS details beyond the mobile rules above; reuse existing tokens and components.
 - Whether to support swipe gestures (nice to have, not required).
+- Whether Learn's Markdown renderer is the extended `md()` or a separate function.
