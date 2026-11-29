@@ -33,6 +33,15 @@ try {
   if (err.code !== 'MODULE_NOT_FOUND' || !err.message.includes("'./quiz'")) console.warn(`quiz.js not loaded: ${err.message}`);
 }
 if (!Array.isArray(quiz)) quiz = [];
+// Learn cards come from docs/cka-flashcards.md; a missing file just leaves the Learn tab empty.
+let learn = [];
+try {
+  const r = require('./learn').loadLearn();
+  learn = r.cards;
+  for (const e of r.errors) console.warn(`learn: ${e}`);
+} catch (err) {
+  console.warn(`Learn cards not loaded: ${err.message}`);
+}
 const taskById = new Map([...tasks, ...scenarios].map((t) => [t.id, t]));
 
 fs.mkdirSync(WORKSPACE, { recursive: true });
@@ -609,7 +618,7 @@ async function api(req, res, url) {
   const m = req.method;
 
   if (m === 'GET' && p === '/api/meta') {
-    return send(res, 200, { tasks, scenarios, scenarioSource, quiz, domains, examInfo, cheatsheet, context: KUBE_CONTEXT, helm: HAS_HELM, profile: PROFILE, minikube: HAS_MINIKUBE });
+    return send(res, 200, { tasks, scenarios, scenarioSource, quiz, learn, domains, examInfo, cheatsheet, context: KUBE_CONTEXT, helm: HAS_HELM, profile: PROFILE, minikube: HAS_MINIKUBE });
   }
   if (m === 'GET' && p === '/api/status') {
     const [ver, nodes] = await Promise.all([
