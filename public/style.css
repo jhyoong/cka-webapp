@@ -276,6 +276,33 @@ input[type="checkbox"] { accent-color: var(--accent); }
 td .bar { margin: 0; min-width: 60px; }
 @keyframes quiz-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes quiz-reveal { from { opacity: 0; transform: rotateX(-12deg) translateY(-4px); } }
+/* ── learn ── */
+.learn-dhead { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.learn-dhead .n { font-weight: 600; flex: 1; min-width: 12ch; }
+.learn-dhead .c, .learn-objs .c { color: var(--muted); font-size: 0.82rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.learn-objs { list-style: none; margin: 0 0 0.5rem; padding: 0; font-size: 0.9rem; }
+.learn-domains .learn-objs li { display: flex; justify-content: space-between; gap: 0.8rem; background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; margin: 0; padding: 0.3rem 0; }
+.learn-domains .learn-objs li.done a { color: var(--muted); }
+.learn-crumbs > span:first-child { overflow-wrap: anywhere; }
+.learn-crumbs .quiz-count { white-space: nowrap; }
+.learn-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.1rem 1.2rem 0.6rem; margin-top: 0.8rem; }
+.learn-card .badges { margin-bottom: 0.6rem; }
+.learn-q { font-size: 1.15rem; line-height: 1.4; overflow-wrap: anywhere; text-wrap: pretty; margin-bottom: 0.8rem; }
+.learn-answer { overflow-wrap: anywhere; }
+.learn-answer ul, .learn-answer ol { padding-left: 1.3rem; margin: 0 0 0.7rem; }
+.learn-answer li { margin-bottom: 0.2rem; }
+.learn-answer li > ul, .learn-answer li > ol { margin: 0.2rem 0 0; }
+pre.learn-code { background: var(--term-bg); color: #d5dde6; padding: 0.8rem 0.9rem; border-radius: 8px; overflow-x: auto; white-space: pre; max-width: 100%; font-size: 12.5px; line-height: 1.5; margin: 0 0 0.8rem; overflow-wrap: normal; }
+pre.learn-code code { background: none; padding: 0; font-size: inherit; color: inherit; overflow-wrap: normal; }
+.learn-cmd { font: inherit; color: inherit; background: none; border: 0; border-radius: 3px; padding: 0; white-space: pre; text-align: left; cursor: pointer; }
+.learn-cmd:hover:not(:disabled) { background: rgba(127, 176, 255, 0.18); }
+.learn-reveal { margin: 0.2rem 0 0.9rem; }
+.learn-quiz { font-size: 0.9rem; border-top: 1px solid var(--border); padding-top: 0.6rem; }
+.learn-nav { display: flex; gap: 0.5rem; margin: 1rem 0 0.4rem; }
+.learn-nav button:last-child { margin-left: auto; }
+.learn-hide { font-size: 0.9rem; cursor: pointer; white-space: nowrap; }
+.learn-hint { font-size: 0.85rem; }
+
 @media (prefers-reduced-motion: reduce) {
   .quiz-card, .quiz-reveal { animation: none; }
   .quiz-opt { transition: none; }

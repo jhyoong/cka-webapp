@@ -844,6 +844,132 @@ function renderExam() {
   );
 }
 
+// ───────────── learn ─────────────
+// Ordered Q&A cards from docs/cka-flashcards.md; ordering, progress and Markdown live in learn-core.js.
+const LC = window.LearnCore;
+let learnIx = null;
+let learnKeys = null; // { prev, next, reveal } while a Learn card is on screen
+const learnIndex = () => (learnIx ||= LC.buildLearnIndex(META.learn || []));
+const learnProgress = () => LC.cleanProgress(store.get('cka.learn', null), learnIndex());
+const learnHide = () => store.get('cka.learn.hide', false) === true;
+const narrowScreen = () => matchMedia('(max-width: 980px)').matches;
+
+function renderLearn(arg) {
+  const ix = learnIndex();
+  if (arg && ix.byId.has(arg)) renderLearnCard(arg);
+  else renderLearnContents();
+}
+
+function learnHideToggle(rerender) {
+  return h('label', { class: 'learn-hide' }, h('input', { type: 'checkbox', checked: learnHide(), onchange: (e) => (store.set('cka.learn.hide', e.target.checked), rerender()) }), ' Hide answers');
+}
+
+function renderLearnContents() {
+  const ix = learnIndex();
+  if (!ix.cards.length) {
+    show(h('h1', {}, 'Learn'), h('p', { class: 'lede' }, 'No Learn cards are loaded. Add docs/cka-flashcards.md and restart the server.'));
+    return;
+  }
+  const p = learnProgress();
+  const all = LC.progressCounts(p, ix.cards);
+  const start = p.last || ix.cards[0].id;
+  const reset = h('button', { class: 'link' }, 'reset progress');
+  reset.addEventListener('click', () => {
+    if (!confirm('Forget which Learn cards you have read?')) return;
+    store.set('cka.learn', { read: {}, last: null });
+    renderLearnContents();
+  });
+  show(
+    h('h1', {}, 'Learn'),
+    h('p', { class: 'lede' }, `Question-and-answer cards for the whole CKA curriculum (v1.37), in reading order. ${all.read} of ${all.total} read.`),
+    h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: () => (location.hash = '#/learn/' + start) }, all.read ? 'Continue' : 'Start'), learnHideToggle(renderLearnContents)),
+    h(
+      'ul',
+      { class: 'quiz-domains learn-domains' },
+      ix.domainOrder.map((dom) => {
+        const d = domainById(dom);
+        const s = LC.progressCounts(p, ix.domainCards[dom]);
+        return h(
+          'li',
+          {},
+          h('div', { class: 'learn-dhead' }, h('span', { class: 'n d-' + dom }, d ? d.name : dom), h('span', { class: 'c' }, `${s.read}/${s.total} read`)),
+          h('div', { class: 'bar' }, h('i', { class: 'b-' + dom, style: `width:${(100 * s.read) / s.total}%` })),
+          h(
+            'ul',
+            { class: 'learn-objs' },
+            ix.objectives[dom].map((o) => {
+              const os = LC.progressCounts(p, o.cards);
+              return h('li', { class: os.read === os.total ? 'done' : '' }, h('a', { href: '#/learn/' + o.cards[0].id }, o.objective), h('span', { class: 'c' }, `${os.read}/${os.total}`));
+            })
+          )
+        );
+      })
+    ),
+    h('p', { class: 'muted' }, '← and → move between cards. Progress is kept in this browser. ', all.read > 0 && reset)
+  );
+}
+
+function renderLearnCard(id) {
+  const ix = learnIndex();
+  const card = ix.byId.get(id);
+  const d = domainById(card.domain);
+  const pos = LC.cardPosition(ix, id);
+  const nb = LC.neighbours(ix, id);
+  store.set('cka.learn', LC.markRead(learnProgress(), id, Date.now()));
+
+  const answer = h('div', { class: 'learn-answer', html: LC.renderAnswer(card.answer, { clickable: !narrowScreen() }) });
+  let hidden = learnHide();
+  const revealBtn = h('button', { class: 'learn-reveal' }, 'Show answer');
+  const reveal = () => {
+    if (!hidden) return false;
+    hidden = false;
+    revealBtn.replaceWith(answer);
+    return true;
+  };
+  revealBtn.addEventListener('click', reveal);
+  const go = (target) => (location.hash = target ? '#/learn/' + target : '#/learn');
+  learnKeys = { prev: () => nb.prev && go(nb.prev), next: () => go(nb.next), reveal };
+
+  const quizLink =
+    LC.isObjectiveEnd(ix, id) &&
+    (META.quiz || []).some((q) => q.domain === card.domain) &&
+    h('p', { class: 'learn-quiz' }, h('a', {
+      href: '#/quiz',
+      onclick: (e) => {
+        e.preventDefault();
+        store.set('cka.quiz.prefs', { ...store.get('cka.quiz.prefs', {}), domains: [card.domain] });
+        quizRun = null;
+        location.hash = '#/quiz';
+      },
+    }, `Test yourself on ${shortDomain(d)} in the Quiz →`));
+
+  show(
+    h('div', { class: 'crumbs learn-crumbs' }, h('span', {}, h('a', { href: '#/learn' }, 'Learn'), ' › ', h('span', { class: 'd-' + card.domain }, shortDomain(d)), ' › ', card.objective), h('span', { class: 'quiz-count' }, `${pos.n} / ${pos.total}`)),
+    h('div', { class: 'bar' }, h('i', { class: 'b-' + card.domain, style: `width:${(100 * pos.n) / pos.total}%` })),
+    h(
+      'article',
+      { class: 'learn-card' },
+      h('div', { class: 'badges' }, h('span', { class: 'tag d-' + card.domain }, card.type), h('span', { class: 'mono' }, card.id)),
+      h('h1', { class: 'learn-q', html: codeText(card.question) }),
+      hidden ? revealBtn : answer,
+      quizLink
+    ),
+    h(
+      'nav',
+      { class: 'learn-nav' },
+      h('button', { disabled: !nb.prev, onclick: () => go(nb.prev) }, '← Prev'),
+      h('button', { onclick: () => go(null) }, 'Contents'),
+      h('button', { class: 'primary', onclick: () => go(nb.next) }, nb.next ? 'Next →' : 'Back to contents')
+    ),
+    h('p', { class: 'muted learn-hint' }, learnHideToggle(() => renderLearnCard(id)), ' · ← → to move', learnHide() ? ', Space to show the answer' : '')
+  );
+}
+
+view.addEventListener('click', (e) => {
+  const btn = e.target instanceof Element && e.target.closest('.learn-cmd');
+  if (btn) toTerminal(btn.dataset.cmd);
+});
+
 // ───────────── quiz ─────────────
 const QUIZ_SIZES = [10, 20, 50, 0]; // 0 = all
 const KEYS = 'ABCD';
@@ -1110,10 +1236,17 @@ function renderQuizEnd() {
 
 // Quiz shortcuts — never while typing in the console, an input or an editor.
 document.addEventListener('keydown', (e) => {
-  if (!quizKeys || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if ((!quizKeys && !learnKeys) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const t = e.target;
   if (t instanceof Element && t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), #console')) return;
   const k = e.key.toLowerCase();
+  if (learnKeys) {
+    if (k === 'arrowleft') learnKeys.prev();
+    else if (k === 'arrowright') learnKeys.next();
+    else if (k !== ' ' || (t instanceof Element && t.closest('button, a')) || !learnKeys.reveal()) return;
+    e.preventDefault();
+    return;
+  }
   if (/^[1-4]$/.test(k)) quizKeys.pick(Number(k) - 1);
   else if (/^[a-d]$/.test(k)) quizKeys.pick(k.charCodeAt(0) - 97);
   else if (k === 'arrowright' || (k === 'enter' && !(t instanceof Element && t.closest('button, a')))) quizKeys.next();
@@ -1215,11 +1348,13 @@ function route() {
   const nav = name !== 'task' ? name : META.scenarios.some((t) => t.id === arg) ? 'scenarios' : 'tasks';
   $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === nav));
   quizKeys = null;
+  learnKeys = null;
   clearTimeout(clusterPoll);
   if (name === 'tasks') renderTasks(arg || 'all');
   else if (name === 'task') renderTask(arg);
   else if (name === 'scenarios') renderScenarios();
   else if (name === 'exam') renderExam();
+  else if (name === 'learn') renderLearn(arg);
   else if (name === 'quiz') renderQuiz();
   else if (name === 'cheats') renderCheats();
   else if (name === 'cluster') renderCluster();
