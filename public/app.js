@@ -411,9 +411,26 @@ $('#term-clear').addEventListener('click', () => termOut.replaceChildren());
 const edText = $('#ed-text');
 const edOut = $('#ed-out');
 
+// On the Learn tab at phone width the console starts hidden; opening it there is remembered only
+// until you leave the tab (learnConsoleOpen) and never changes the saved cka.console preference.
+let learnConsoleOpen = false;
+const narrowMq = matchMedia('(max-width: 980px)');
+const learnNarrow = () => $('#layout').classList.contains('view-learn') && narrowMq.matches;
+
+function applyConsoleVisibility() {
+  const hidden = learnNarrow() ? !learnConsoleOpen : store.get('cka.console', true) === false;
+  $('#layout').classList.toggle('no-console', hidden);
+}
+
+function setConsoleOpen(open) {
+  if (learnNarrow()) learnConsoleOpen = open;
+  else store.set('cka.console', open);
+  applyConsoleVisibility();
+}
+narrowMq.addEventListener('change', applyConsoleVisibility);
+
 function showConsole(tab) {
-  $('#layout').classList.remove('no-console');
-  store.set('cka.console', true);
+  setConsoleOpen(true);
   if (!tab) return;
   $$('.console-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   $$('.pane').forEach((p) => p.classList.toggle('active', p.id === 'pane-' + tab));
@@ -490,8 +507,7 @@ $('#ed-load').addEventListener('keydown', (e) => e.key === 'Enter' && loadFromCl
 
 $$('.console-tabs button').forEach((b) => b.addEventListener('click', () => showConsole(b.dataset.tab)));
 $('#toggle-console').addEventListener('click', () => {
-  const hidden = $('#layout').classList.toggle('no-console');
-  store.set('cka.console', !hidden);
+  setConsoleOpen($('#layout').classList.contains('no-console'));
 });
 $('#cluster').addEventListener('click', refreshStatus);
 
@@ -1349,6 +1365,9 @@ function route() {
   $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === nav));
   quizKeys = null;
   learnKeys = null;
+  $('#layout').classList.toggle('view-learn', name === 'learn');
+  if (name !== 'learn') learnConsoleOpen = false;
+  applyConsoleVisibility();
   clearTimeout(clusterPoll);
   if (name === 'tasks') renderTasks(arg || 'all');
   else if (name === 'task') renderTask(arg);
@@ -1366,7 +1385,6 @@ function route() {
 (async function boot() {
   META = await api('/api/meta');
   $('#console-ctx').textContent = 'context: ' + META.context;
-  if (store.get('cka.console', true) === false) $('#layout').classList.add('no-console');
   termOut.append(
     h(
       'div',
