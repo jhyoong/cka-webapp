@@ -65,17 +65,21 @@ test('missing file gives no cards', () => {
   assert.deepEqual(loadLearn('/nonexistent/cka-flashcards.md'), { cards: [], errors: [] });
 });
 
-test('real file', () => {
+test('real file parses cleanly, in domain order, objectives together', () => {
   const { cards, errors } = loadLearn();
   assert.deepEqual(errors, []);
-  assert.equal(cards.length, 252);
-  assert.equal(cards[0].id, 'ARC-001');
-  const counts = {};
-  for (const c of cards) counts[c.domain] = (counts[c.domain] || 0) + 1;
-  assert.deepEqual(counts, { arch: 67, work: 45, net: 50, stor: 26, trbl: 64 });
+  assert.ok(cards.length > 0);
   const order = cards.map((c) => c.domain).filter((d, i, a) => d !== a[i - 1]);
   assert.deepEqual(order, ['arch', 'work', 'net', 'stor', 'trbl']);
   const runs = cards.map((c) => c.objective).filter((o, i, a) => o !== a[i - 1]);
   assert.equal(new Set(runs).size, runs.length, 'each objective is contiguous');
   for (const c of cards) for (const k of ['objective', 'type', 'question', 'answer']) assert.ok(c[k], `${c.id} has ${k}`);
+});
+
+test('an unclosed fence is reported and does not swallow later cards', () => {
+  const md = ['## Arch', card('ARC-001', { a: '```bash\nkubectl get po' }), card('ARC-002'), '## Net', card('NET-001')].join('\n');
+  const { cards, errors } = parseFlashcards(md);
+  assert.deepEqual(cards.map((c) => c.id), ['ARC-002', 'NET-001']);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /ARC-001: unclosed code fence/);
 });

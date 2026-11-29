@@ -28,7 +28,7 @@ test.after(() => child?.kill());
 test('/api/meta ships the Learn cards', async () => {
   const meta = await (await fetch(`http://localhost:${PORT}/api/meta`)).json();
   assert.ok(Array.isArray(meta.learn), 'meta.learn is an array');
-  assert.equal(meta.learn.length, 252);
-  assert.equal(meta.learn[0].id, 'ARC-001');
+  assert.deepEqual(meta.learn.map((c) => c.id), require('../learn').loadLearn().cards.map((c) => c.id));
+  assert.ok(meta.learn.length > 0);
   assert.ok(meta.quiz.length > 0);
 });

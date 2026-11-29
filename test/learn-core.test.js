@@ -92,3 +92,11 @@ test('renderAnswer escapes quotes in clickable commands', () => {
   const on = L.renderAnswer(`${F}bash\nkubectl get po -o jsonpath='{.items[*]}' "x"\n${F}`, { clickable: true });
   assert.ok(on.includes('data-cmd="kubectl get po -o jsonpath=\'{.items[*]}\' &quot;x&quot;"'));
 });
+
+test('renderAnswer keeps backslash-continued commands in one button', () => {
+  const md = `${F}bash\nhelm install cm jetstack/cert-manager \\\n  -n cm --create-namespace \\\n  --set crds.enabled=true\n\nkubectl get pods -n cm\n${F}`;
+  const on = L.renderAnswer(md, { clickable: true });
+  const cmd = 'helm install cm jetstack/cert-manager \\\n  -n cm --create-namespace \\\n  --set crds.enabled=true';
+  assert.ok(on.includes(`<button class="learn-cmd" data-cmd="${cmd}">${cmd}</button>`), on);
+  assert.equal((on.match(/learn-cmd/g) || []).length, 2);
+});

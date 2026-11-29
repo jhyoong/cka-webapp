@@ -33,7 +33,7 @@ network (the addresses are printed at startup). No dependencies to install (Node
 - **Scenarios** — 16 exam questions as candidates report them, adapted from DumbITGuy's "CKA 2025"
   YouTube playlist: 13 graded labs and 3 walkthroughs, each linking to the video it follows. They
   use the exam's own resource names and are kept out of the mock exam.
-- **Learn** — 252 question-and-answer cards covering the whole CKA curriculum (v1.37), read in order
+- **Learn** — question-and-answer cards covering the whole CKA curriculum (v1.37), read in order
   by domain and objective, with an optional hide-answers mode. The cards come from
   `docs/cka-flashcards.md` (its "Card format" section describes the layout); restart the server
   after editing it. Reading progress is kept in the browser.
@@ -81,7 +81,7 @@ Tasks live in `tasks.js`. A lab task has `setup` (`yaml`, optional `pre`/`post` 
 lists, optional workspace `files`), `checks` (a kubectl argument list or a workspace `file`, plus an
 `expect` of `eq` / `contains` / `match` / `notMatch` / `gte` / `nonEmpty` / `exit`) and `cleanup`.
 Scenarios live in `scenarios.js` in the same shape, plus `num` and the `videos` they credit.
-Learn cards live in `docs/cka-flashcards.md`; `npm test` checks that every card in it parses.
+Learn cards live in `docs/cka-flashcards.md`; `npm test` checks that every card in it parses (an unclosed code fence or a missing field fails it, and the server logs the same problems at startup).
 
 ## Sources
 

@@ -108,9 +108,19 @@
         const lang = fence[1];
         const body = [];
         for (i++; i < lines.length && !/^```/.test(lines[i]); i++) body.push(lines[i]);
-        const code = body
-          .map((l) => (clickable && lang !== 'yaml' && CMD.test(l) ? `<button class="learn-cmd" data-cmd="${esc(l)}">${esc(l)}</button>` : esc(l)))
-          .join('\n');
+        const parts = [];
+        for (let j = 0; j < body.length; j++) {
+          if (!(clickable && lang !== 'yaml' && CMD.test(body[j]))) {
+            parts.push(esc(body[j]));
+            continue;
+          }
+          // a command continued with trailing backslashes is one button
+          const cmd = [body[j]];
+          while (/\\\s*$/.test(cmd[cmd.length - 1]) && j + 1 < body.length) cmd.push(body[++j]);
+          const text = esc(cmd.join('\n'));
+          parts.push(`<button class="learn-cmd" data-cmd="${text}">${text}</button>`);
+        }
+        const code = parts.join('\n');
         out.push(`<pre class="learn-code"${lang ? ` data-lang="${esc(lang)}"` : ''}><code>${code}</code></pre>`);
         continue;
       }

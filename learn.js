@@ -7,6 +7,7 @@ const path = require('path');
 
 const DEFAULT_FILE = path.join(__dirname, 'docs', 'cka-flashcards.md');
 const PREFIX_DOMAIN = { ARC: 'arch', WRK: 'work', NET: 'net', STO: 'stor', TRB: 'trbl' };
+const CARD_HEADING = /^### [A-Z]{3}-\d+\s*$/;
 const FIELD = /^\*\*(Objective|Type|Q):\*\*\s*(.*)$/;
 
 function parseFlashcards(markdown) {
@@ -25,6 +26,7 @@ function parseFlashcards(markdown) {
     const missing = ['Objective', 'Type', 'Q'].filter((k) => !fields[k]);
     if (cur.answer === null || !answer) missing.push('A');
     if (!/^[A-Z]{3}-\d+$/.test(id) || !domain) errors.push(`${id}: unknown card id prefix`);
+    else if (cur.unclosed) errors.push(`${id}: unclosed code fence`);
     else if (missing.length) errors.push(`${id}: missing ${missing.join(', ')}`);
     else if (seen.has(id)) errors.push(`${id}: duplicate id`);
     else {
@@ -35,6 +37,11 @@ function parseFlashcards(markdown) {
   };
 
   for (const line of markdown.split(/\r?\n/)) {
+    // A card heading inside a fence can only mean the previous card left its fence open.
+    if (inFence && CARD_HEADING.test(line)) {
+      if (cur) cur.unclosed = true;
+      inFence = false;
+    }
     if (!inFence && line.startsWith('## ')) {
       finish();
       inDomain = line.trim() !== '## Card format';
@@ -58,6 +65,7 @@ function parseFlashcards(markdown) {
     const m = line.match(FIELD);
     if (m) cur.fields[m[1]] = m[2].trim();
   }
+  if (inFence && cur) cur.unclosed = true;
   finish();
   return { cards, errors };
 }
