@@ -2231,8 +2231,8 @@ kube-proxy runs as a DaemonSet on every node. It watches Services and EndpointSl
 
 Modes:
 - `iptables`: the default on Linux.
-- `nftables`: newer replacement for iptables mode.
-- `ipvs`: deprecated as of v1.37.
+- `nftables`: stable since v1.33 and the recommended mode for new clusters.
+- `ipvs`: deprecated since v1.35 (planned to be off by default by v1.40).
 
 Check the mode:
 ```bash
@@ -2880,7 +2880,7 @@ spec:
 **A:**
 A ReferenceGrant in the target namespace (`backend`):
 ```yaml
-apiVersion: gateway.networking.k8s.io/v1beta1
+apiVersion: gateway.networking.k8s.io/v1
 kind: ReferenceGrant
 metadata:
   name: allow-app-routes

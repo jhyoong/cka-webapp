@@ -38,7 +38,7 @@ ooBWkZsj6IPOBeNf+aFc6eMO8aKfW1thOJ97e6JDAz2pihntTPlJj1dT
 const indent = (text, n) => text.replace(/^/gm, ' '.repeat(n));
 
 const DEFAULT_SC = '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}';
-const GATEWAY_CRDS = 'https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml';
+const GATEWAY_CRDS = 'https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml';
 const ARGO_CRDS = ['application-crd', 'applicationset-crd', 'appproject-crd'].map((f) => `https://raw.githubusercontent.com/argoproj/argo-cd/v2.13.0/manifests/crds/${f}.yaml`);
 const CERT_MANAGER_CRDS = 'https://github.com/cert-manager/cert-manager/releases/download/v1.17.2/cert-manager.crds.yaml';
 

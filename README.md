@@ -85,7 +85,7 @@ Learn cards live in `docs/cka-flashcards.md`; `npm test` checks that every card 
 
 ## Sources
 
-Domains and weights come from the [CNCF CKA curriculum v1.35](https://github.com/cncf/curriculum).
+Domains and weights come from the [CNCF CKA curriculum v1.37](https://github.com/cncf/curriculum).
 Task themes follow recent candidate reports; see the Overview page for links. The Scenarios section
 is adapted from the ["CKA 2025" playlist](https://youtube.com/playlist?list=PLvZb3tGyqC1TOasSaN36haM5xlCxHQBlA)
 by [DumbITGuy](https://www.youtube.com/@dumbitguy7000) on YouTube. Check the

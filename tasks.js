@@ -1,5 +1,5 @@
 // Task bank for the CKA practice lab.
-// Domains and weights follow the official CNCF CKA curriculum v1.35; task themes follow
+// Domains and weights follow the official CNCF CKA curriculum v1.37; task themes follow
 // what recent candidates report (Gateway API, HPA behavior, PriorityClass, sidecars, Helm,
 // Kustomize, CRDs, cri-dockerd, CNI install, control-plane troubleshooting, ...).
 //
@@ -857,32 +857,32 @@ helm uninstall argocd -n argocd`,
     difficulty: 'Hard',
     minutes: 12,
     lab: false,
-    scenario: `Upgrade the control-plane node from Kubernetes \`1.34.x\` to \`1.35.1\`, including kubelet and kubectl, then upgrade the worker node. Drain nodes before upgrading the kubelet and make them schedulable again afterwards.
+    scenario: `Upgrade the control-plane node from Kubernetes \`1.36.x\` to \`1.37.1\`, including kubelet and kubectl, then upgrade the worker node. Drain nodes before upgrading the kubelet and make them schedulable again afterwards.
 
 **Practising locally:** minikube nodes are not managed with apt, so this cannot be run here. Use a kubeadm VM lab or Killercoda — do it at least twice from memory; the docs page "Upgrading kubeadm clusters" has every command.`,
-    hints: ['Order: kubeadm first → `kubeadm upgrade apply` → drain → kubelet/kubectl → restart kubelet → uncordon.', 'Workers use `kubeadm upgrade node`, not `upgrade apply`.', 'If apt cannot find the new version, the repo in `/etc/apt/sources.list.d/kubernetes.list` still points at the old minor (v1.34).'],
+    hints: ['Order: kubeadm first → `kubeadm upgrade apply` → drain → kubelet/kubectl → restart kubelet → uncordon.', 'Workers use `kubeadm upgrade node`, not `upgrade apply`.', 'If apt cannot find the new version, the repo in `/etc/apt/sources.list.d/kubernetes.list` still points at the old minor (v1.36).'],
     solution: `# ── control plane ──
 ssh controlplane && sudo -i
 # switch the package repo to the new minor if needed
-sed -i 's/v1.34/v1.35/' /etc/apt/sources.list.d/kubernetes.list && apt-get update
+sed -i 's/v1.36/v1.37/' /etc/apt/sources.list.d/kubernetes.list && apt-get update
 apt-cache madison kubeadm | head
 
-apt-mark unhold kubeadm && apt-get install -y kubeadm='1.35.1-*' && apt-mark hold kubeadm
+apt-mark unhold kubeadm && apt-get install -y kubeadm='1.37.1-*' && apt-mark hold kubeadm
 kubeadm version
 kubeadm upgrade plan
-kubeadm upgrade apply v1.35.1
+kubeadm upgrade apply v1.37.1
 
 kubectl drain controlplane --ignore-daemonsets
-apt-mark unhold kubelet kubectl && apt-get install -y kubelet='1.35.1-*' kubectl='1.35.1-*' && apt-mark hold kubelet kubectl
+apt-mark unhold kubelet kubectl && apt-get install -y kubelet='1.37.1-*' kubectl='1.37.1-*' && apt-mark hold kubelet kubectl
 systemctl daemon-reload && systemctl restart kubelet
 kubectl uncordon controlplane
 
 # ── worker ──
 kubectl drain node01 --ignore-daemonsets --delete-emptydir-data     # run from the control plane
 ssh node01 && sudo -i
-apt-mark unhold kubeadm && apt-get update && apt-get install -y kubeadm='1.35.1-*' && apt-mark hold kubeadm
+apt-mark unhold kubeadm && apt-get update && apt-get install -y kubeadm='1.37.1-*' && apt-mark hold kubeadm
 kubeadm upgrade node
-apt-mark unhold kubelet kubectl && apt-get install -y kubelet='1.35.1-*' kubectl='1.35.1-*' && apt-mark hold kubelet kubectl
+apt-mark unhold kubelet kubectl && apt-get install -y kubelet='1.37.1-*' kubectl='1.37.1-*' && apt-mark hold kubelet kubectl
 systemctl daemon-reload && systemctl restart kubelet
 exit
 kubectl uncordon node01
@@ -913,7 +913,7 @@ ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 \\
   snapshot save /opt/etcd-backup.db
 etcdutl snapshot status /opt/etcd-backup.db -w table
 
-# restore (etcdutl; older releases: etcdctl snapshot restore)
+# restore (etcdutl; etcdctl snapshot restore was removed in etcd v3.6)
 etcdutl snapshot restore /opt/etcd-backup.db --data-dir /var/lib/etcd-restore
 
 # point etcd at the restored data
@@ -1284,7 +1284,7 @@ Migrate it to the Gateway API, keeping the same behaviour:
 **Setup installs the Gateway API CRDs (standard channel) cluster-wide** from the kubernetes-sigs release; they stay installed after cleanup. No gateway controller runs, so the Gateway will not get an address — the checks validate your spec.`,
     setup: {
       pre: [
-        ['apply', '-f', 'https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml'],
+        ['apply', '-f', 'https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.0/standard-install.yaml'],
         ['wait', '--for=condition=Established', 'crd/gateways.gateway.networking.k8s.io', 'crd/httproutes.gateway.networking.k8s.io', 'crd/gatewayclasses.gateway.networking.k8s.io', '--timeout=60s'],
       ],
       yaml:
@@ -2026,8 +2026,8 @@ const examInfo = {
     ['Duration', '2 hours'],
     ['Tasks', 'About 15–20 (candidates in 2026 report 16–17)'],
     ['Passing score', '66%'],
-    ['Kubernetes version', 'v1.35 (current curriculum document; confirm on the exam page before booking)'],
-    ['Allowed docs', 'kubernetes.io/docs, kubernetes.io/blog, and the docs of tools used in a task (e.g. helm.sh, gateway-api.sigs.k8s.io)'],
+    ['Kubernetes version', 'v1.37 (current curriculum document; the exam moves to each new minor within about 4–8 weeks of its release)'],
+    ['Allowed docs', 'kubernetes.io/docs, kubernetes.io/blog, helm.sh/docs and gateway-api.sigs.k8s.io'],
     ['Included', 'One free retake and two killer.sh simulator sessions'],
     ['Validity', '2 years'],
   ],
@@ -2042,7 +2042,7 @@ const examInfo = {
     '`kubectl explain <resource>.<field> --recursive` is faster than the docs when you only need a field name.',
   ],
   sources: [
-    ['Official CKA curriculum v1.35 (CNCF)', 'https://github.com/cncf/curriculum/blob/master/CKA_Curriculum_v1.35.pdf'],
+    ['Official CKA curriculum v1.37 (CNCF)', 'https://github.com/cncf/curriculum/blob/master/CKA_Curriculum_v1.37.pdf'],
     ['Linux Foundation — CKA exam page', 'https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/'],
     ['I passed the CKA! My Exam Experience (2026) — D. Cassisi', 'https://dcassisi.com/2026/06/09/i-passed-the-cka-my-exam-experience-2026/'],
     ['CKA Certification Guide 2026 (study notes, 89%)', 'https://github.com/techwithmohamed/CKA-Certified-Kubernetes-Administrator'],
@@ -2133,7 +2133,7 @@ const cheatsheet = [
     title: 'Cluster lifecycle',
     items: [
       ['Join command', 'kubeadm token create --print-join-command'],
-      ['Upgrade', 'kubeadm upgrade plan ; kubeadm upgrade apply v1.35.1 ; kubeadm upgrade node'],
+      ['Upgrade', 'kubeadm upgrade plan ; kubeadm upgrade apply v1.37.1 ; kubeadm upgrade node'],
       ['etcd backup', 'ETCDCTL_API=3 etcdctl --endpoints=https://127.0.0.1:2379 --cacert=<ca> --cert=<crt> --key=<key> snapshot save /opt/backup.db'],
       ['etcd restore', 'etcdutl snapshot restore /opt/backup.db --data-dir /var/lib/etcd-restore'],
       ['Helm', 'helm repo add|update ; helm install|upgrade|rollback|uninstall ; helm template ; helm show values'],
